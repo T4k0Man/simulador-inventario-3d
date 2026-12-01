@@ -1,0 +1,135 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Simulador 3D de Inventario · Entrenamiento</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<style>:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html,body{height:100%;margin:0;background:#0f172a;overflow:hidden}canvas{display:block;touch-action:none}input,select{color:#0f172a}.b{min-height:44px}</style></head>
+<body class="text-slate-100 font-sans text-sm">
+<div class="flex flex-col h-full">
+<header class="bg-slate-950 px-3 py-2 flex flex-wrap gap-2 items-center">
+<h1 class="font-bold text-base mr-auto">🏬 Simulador 3D de Inventario</h1>
+<span id="usr" class="text-slate-300"></span>
+<button class="b px-3 rounded bg-slate-700" onclick="reg()">Usuario</button>
+<button id="t1" class="b px-4 rounded bg-sky-600" onclick="tab(0)">Simulador</button>
+<button id="t2" class="b px-4 rounded bg-slate-700" onclick="tab(1)">Historial</button>
+</header>
+<div id="vs" class="flex-1 min-h-0 flex flex-col md:flex-row">
+<div class="relative flex-1 min-h-0"><div id="cv" class="absolute inset-0"></div>
+<div class="absolute top-2 left-2 flex flex-wrap gap-2 max-w-[95%]">
+<button class="b px-4 rounded bg-emerald-600 font-semibold" onclick="go('B')">🎓 Principiante</button>
+<button class="b px-4 rounded bg-amber-600 font-semibold" onclick="go('I')">📦 Intermedio</button>
+<button class="b px-4 rounded bg-rose-600 font-semibold" onclick="go('A')">⏱ Avanzado</button></div>
+<div class="absolute bottom-2 left-2 flex gap-2">
+<button class="b w-12 rounded bg-slate-800/90 text-xl" onclick="zoom(.78)">＋</button>
+<button class="b w-12 rounded bg-slate-800/90 text-xl" onclick="zoom(1.28)">－</button>
+<button class="b px-3 rounded bg-slate-800/90" onclick="rst()">Vista</button>
+<button class="b px-3 rounded bg-slate-800/90" onclick="ctl.autoRotate=!ctl.autoRotate">Girar</button></div></div>
+<aside id="panel" class="md:w-[27rem] h-[46%] md:h-auto overflow-y-auto bg-slate-800 p-3 space-y-3">
+<div id="mh"></div><div id="info"></div><div id="task"></div></aside></div>
+<div id="vh" class="hidden flex-1 overflow-auto p-3 space-y-3">
+<div class="flex flex-wrap gap-2 items-center">
+<select id="fm" class="b rounded px-2" onchange="hist()"><option value="">Todas las modalidades</option><option>Principiante</option><option>Intermedio</option><option>Avanzado</option></select>
+<input id="fq" class="b rounded px-2" placeholder="Buscar usuario o matrícula" oninput="hist()">
+<button class="b px-3 rounded bg-emerald-600" onclick="csv()">⬇ Exportar CSV</button>
+<button class="b px-3 rounded bg-slate-700" onclick="copyCsv()">Copiar CSV</button>
+<button class="b px-3 rounded bg-rose-700" onclick="clearH()">Borrar</button></div>
+<div id="hs" class="text-slate-300"></div>
+<div class="overflow-x-auto"><table class="w-full text-left"><thead class="text-slate-400"><tr><th class="p-2">Fecha</th><th>Usuario</th><th>Matrícula</th><th>Modalidad</th><th>Puntos</th><th>Aciertos</th><th>Tiempo</th></tr></thead><tbody id="hb"></tbody></table></div></div>
+</div>
+<div id="md" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50"><div id="mc" class="bg-slate-800 rounded-xl p-5 w-full max-w-md space-y-3"></div></div>
+<script>
+const D=[["PLY-001","Playera básica algodón","Playeras",85,199,120,60,[0,0,0,0,0],[13,11,4,11,17]],["CAM-002","Camisa de vestir","Camisas",160,399,70,40,[0,0,0,0,0],[6,3,4,6,6]],["PAN-003","Pantalón mezclilla","Pantalones",230,599,90,50,[0,0,0,0,0],[7,3,7,5,11]],["VES-004","Vestido casual","Vestidos",210,549,45,30,[0,0,0,0,0],[4,4,4,2,5]],["SUD-005","Sudadera con capucha","Sudaderas",190,499,55,30,[0,0,0,0,0],[3,2,4,5,9]],["CHA-006","Chamarra ligera","Chamarras",340,899,30,20,[0,0,0,0,18],[3,4,0,3,4]],["SHO-007","Short deportivo","Shorts",95,249,60,35,[0,0,0,0,0],[4,6,5,7,9]],["FAL-008","Falda midi","Faldas",150,379,35,25,[0,0,0,0,21],[2,3,3,3,4]],["BLU-009","Blusa estampada","Blusas",120,299,65,40,[0,0,0,0,0],[4,5,3,5,9]],["CAL-010","Calcetines (paquete 3 pares)","Accesorios",45,119,150,80,[0,0,0,0,0],[15,11,7,5,18]],["CIN-011","Cinturón de piel","Accesorios",110,279,40,25,[0,0,0,0,0],[3,4,4,3,4]],["TEN-012","Tenis casuales","Calzado",290,749,35,24,[0,0,0,0,21],[3,3,3,5,5]]];
+const DAYS=['Lunes','Martes','Miércoles','Jueves','Viernes'],$=s=>document.querySelector(s);
+const fin=(i,d)=>{let s=D[i][5];for(let k=0;k<=d;k++)s+=D[i][7][k]-D[i][8][k];return s};
+const st=(q,r)=>q<=0?'Agotado':q<=r?'Reordenar':'OK';
+const money=n=>'$'+Math.round(n).toLocaleString('es-MX');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const avg=i=>D[i][8].reduce((a,b)=>a+b,0)/5;
+let mem={};const ls={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return mem[k]!==undefined?mem[k]:d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){mem[k]=v}}};
+let U=ls.get('ss_user',null),M=null,sel=0,tm=[],iv=null;
+/* ---------- 3D ---------- */
+const wrap=$('#cv'),R=new THREE.WebGLRenderer({antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));wrap.appendChild(R.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x0f172a);scene.fog=new THREE.Fog(0x0f172a,30,65);
+const cam=new THREE.PerspectiveCamera(50,1,.1,100),ctl=new THREE.OrbitControls(cam,R.domElement);
+ctl.enableDamping=true;ctl.maxPolarAngle=Math.PI/2.05;ctl.minDistance=5;ctl.maxDistance=36;ctl.autoRotateSpeed=1.2;
+function rst(){cam.position.set(0,13,19);ctl.target.set(0,1.5,0);ctl.autoRotate=false}rst();
+function zoom(f){const v=cam.position.clone().sub(ctl.target).multiplyScalar(f);cam.position.copy(ctl.target).add(v)}
+scene.add(new THREE.HemisphereLight(0xffffff,0x334155,.9));const dl=new THREE.DirectionalLight(0xffffff,.8);dl.position.set(8,14,6);scene.add(dl);
+const fl=new THREE.Mesh(new THREE.PlaneGeometry(44,34),new THREE.MeshStandardMaterial({color:0x1e293b}));fl.rotation.x=-Math.PI/2;scene.add(fl);scene.add(new THREE.GridHelper(44,44,0x334155,0x273449));
+const mOK=new THREE.MeshStandardMaterial({color:0x22c55e,emissive:0x052e16}),mBad=new THREE.MeshStandardMaterial({color:0xef4444,emissive:0xef4444,emissiveIntensity:.4}),metal=new THREE.MeshStandardMaterial({color:0x94a3b8,metalness:.5,roughness:.5});
+const bg=new THREE.BoxGeometry(.7,.5,.55),sh=[],hits=[];
+D.forEach((d,i)=>{const g=new THREE.Group();g.position.set((i%4-1.5)*5,0,(Math.floor(i/4)-1)*6);
+[[-1.6,-.6],[1.6,-.6],[-1.6,.6],[1.6,.6]].forEach(p=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.1,3.2,.1),metal);m.position.set(p[0],1.6,p[1]);g.add(m)});
+for(let l=0;l<3;l++){const b=new THREE.Mesh(new THREE.BoxGeometry(3.3,.08,1.4),metal);b.position.set(0,.3+l,0);g.add(b)}
+const boxes=[];for(let n=0;n<24;n++){const l=Math.floor(n/8),k=n%8,m=new THREE.Mesh(bg,mOK);m.position.set((k%4-1.5)*.8,.59+l,(Math.floor(k/4)-.5)*.6);g.add(m);boxes.push(m)}
+const cv=document.createElement('canvas');cv.width=256;cv.height=128;const tx=new THREE.CanvasTexture(cv),sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tx,transparent:true}));sp.scale.set(2.9,1.45,1);sp.position.y=4.2;g.add(sp);
+const h=new THREE.Mesh(new THREE.BoxGeometry(3.4,3.3,1.5),new THREE.MeshBasicMaterial({visible:false}));h.position.y=1.65;h.userData.i=i;g.add(h);hits.push(h);
+scene.add(g);sh.push({g,boxes,cv,tx})});
+const ring=new THREE.Mesh(new THREE.RingGeometry(2.1,2.3,48),new THREE.MeshBasicMaterial({color:0x38bdf8,side:2}));ring.rotation.x=-Math.PI/2;ring.position.y=.03;scene.add(ring);
+function lab(i,q){const s=sh[i],c=s.cv.getContext('2d'),r=D[i][6],t=st(q,r),ok=t=='OK';c.clearRect(0,0,256,128);c.fillStyle='rgba(15,23,42,.88)';c.fillRect(0,0,256,128);c.fillStyle=ok?'#22c55e':'#ef4444';c.fillRect(0,0,256,10);c.textAlign='center';c.fillStyle='#fff';c.font='bold 46px sans-serif';c.fillText(D[i][0],128,60);c.fillStyle=ok?'#86efac':'#fca5a5';c.font='bold 27px sans-serif';c.fillText(q+' uds · '+t,128,104);s.tx.needsUpdate=true}
+function show(a){a.forEach((q,i)=>{const r=D[i][6],n=q<=0?0:Math.min(24,Math.ceil(q/(r/5))),ok=st(q,r)=='OK';sh[i].boxes.forEach((b,k)=>{b.visible=k<n;b.material=ok?mOK:mBad});lab(i,q)})}
+function size(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h);cam.aspect=w/Math.max(h,1);cam.updateProjectionMatrix()}
+new ResizeObserver(size).observe(wrap);size();
+(function loop(t){requestAnimationFrame(loop);mBad.emissiveIntensity=.25+.65*(.5+.5*Math.sin(t/160));ring.rotation.z=t/900;ctl.update();R.render(scene,cam)})(0);
+const rc=new THREE.Raycaster(),pd={};
+R.domElement.addEventListener('pointerdown',e=>{pd.x=e.clientX;pd.y=e.clientY});
+R.domElement.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-pd.x,e.clientY-pd.y)>6)return;const r=R.domElement.getBoundingClientRect();rc.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),cam);const x=rc.intersectObjects(hits)[0];if(x)pick(x.object.userData.i)});
+function pick(i){sel=i;const p=sh[i].g.position;ring.position.x=p.x;ring.position.z=p.z;M&&M.info?M.info():idle()}
+/* ---------- utilidades UI ---------- */
+function modal(h){$('#mc').innerHTML=h;$('#md').classList.remove('hidden')}function closeM(){$('#md').classList.add('hidden')}
+function clr(){tm.forEach(clearTimeout);tm=[];clearInterval(iv)}
+function tab(n){$('#vs').classList.toggle('hidden',!!n);$('#vh').classList.toggle('hidden',!n);$('#t1').className='b px-4 rounded '+(n?'bg-slate-700':'bg-sky-600');$('#t2').className='b px-4 rounded '+(n?'bg-sky-600':'bg-slate-700');if(n)hist();else size()}
+function reg(){modal(`<h2 class="text-lg font-bold">Registro de operador</h2><input id="rn" class="b w-full rounded px-3" placeholder="Nombre completo" value="${esc(U?U.n:'')}"><input id="rm" class="b w-full rounded px-3" placeholder="Matrícula" value="${esc(U?U.m:'')}"><button class="b w-full rounded bg-sky-600 font-semibold" onclick="saveU()">Guardar y continuar</button>`)}
+function saveU(){const n=$('#rn').value.trim(),m=$('#rm').value.trim();if(!n||!m)return;U={n,m};ls.set('ss_user',U);$('#usr').textContent=n+' · '+m;closeM()}
+function idle(){const i=sel,d=D[i],q=cur[i];$('#info').innerHTML=`<div class="bg-slate-700 rounded p-3"><b>${d[0]} · ${esc(d[1])}</b> <span class="text-slate-400">${d[2]}</span><div>Stock: <b>${q}</b> uds · PR ${d[6]} · <b>${st(q,d[6])}</b></div><div>Costo ${money(d[3])} · Precio ${money(d[4])}</div></div>`}
+let cur=D.map(d=>d[5]);const _s=show;show=a=>{cur=a.slice();_s(a)};
+function home(){clr();M=null;show(D.map(d=>d[5]));$('#mh').innerHTML=`<h2 class="font-bold text-base">Bienvenido</h2><p class="text-slate-300">Datos de <b>Inventario_Tienda</b> (16–20 nov 2026, 12 SKUs). Verde = OK, rojo pulsante = Reordenar/Agotado. Toca una estantería para ver su detalle. Elige una modalidad para entrenar.</p>`;$('#task').innerHTML='';idle()}
+function go(m){if(!U){reg();return}clr();({B:startB,I:startI,A:startA})[m]()}
+function done(mode,score,ok,tot,extra){const t=Math.round((Date.now()-M.t0)/1000),h=ls.get('ss_hist',[]);h.push({f:new Date().toISOString(),n:U.n,m:U.m,mod:mode,p:score,a:ok,tot,t});ls.set('ss_hist',h);
+modal(`<h2 class="text-xl font-bold">Resultado · ${mode}</h2><div class="text-5xl font-bold ${score>=70?'text-emerald-400':'text-amber-400'}">${score}/100</div><p>Decisiones acertadas: <b>${ok}/${tot}</b> · Tiempo: <b>${t}s</b></p>${extra||''}<div class="flex gap-2"><button class="b flex-1 rounded bg-sky-600" onclick="closeM();go('${mode[0]=='P'?'B':mode[0]=='I'?'I':'A'}')">Reintentar</button><button class="b flex-1 rounded bg-slate-600" onclick="closeM();tab(1)">Historial</button></div>`)}
+/* ---------- Principiante ---------- */
+function startB(){const q=[...Array(12).keys()].sort(()=>Math.random()-.5).slice(0,5);M={m:'Principiante',t0:Date.now(),d:0,q,ty:['IF','VAL','EST','IF','VAL'],ok:0,ans:false,info:bInfo};bRender()}
+function bRender(){const d=M.d,i=M.q[d];M.ans=false;show(D.map((_,k)=>fin(k,d)));sel=i;const p=sh[i].g.position;ring.position.set(p.x,.03,p.z);
+const tot=D.reduce((s,x,k)=>s+fin(k,d)*x[3],0);
+$('#mh').innerHTML=`<h2 class="font-bold text-base">🎓 Recorrido guiado · ${DAYS[d]}</h2><div class="flex gap-1">${DAYS.map((x,k)=>`<span class="flex-1 text-center rounded py-1 ${k==d?'bg-emerald-600':k<d?'bg-slate-600':'bg-slate-700 text-slate-500'}">${x.slice(0,3)}</span>`).join('')}</div><p class="text-slate-300">Valor total del inventario al cierre: <b>${money(tot)}</b>. Toca cualquier estantería para ver sus fórmulas.</p>`;
+const t=M.ty[d],q=`${D[i][0]} (${esc(D[i][1])})`;
+$('#task').innerHTML=`<div class="bg-slate-900 rounded p-3 space-y-2"><b>Pregunta ${d+1}/5</b><p>${t=='IF'?`¿Inventario Final de ${q} el ${DAYS[d]}?`:t=='VAL'?`¿Valor del inventario final (MXN) de ${q} el ${DAYS[d]}?`:`¿Estado de ${q} al cierre del ${DAYS[d]}?`}</p>${t=='EST'?'<select id="ans" class="b w-full rounded px-2"><option>OK</option><option>Reordenar</option><option>Agotado</option></select>':'<input id="ans" type="number" inputmode="numeric" class="b w-full rounded px-3" placeholder="Tu respuesta">'}<button id="bk" class="b w-full rounded bg-emerald-600 font-semibold" onclick="bCheck()">Comprobar</button><div id="fb"></div></div>`;bInfo()}
+function bInfo(){const i=sel,d=D[i],day=M.d,ini=day?fin(i,day-1):d[5],e=d[7][day],v=d[8][day],f=ini+e-v,h=i==M.q[day]&&!M.ans,x=s=>h?'?':s;
+$('#info').innerHTML=`<div class="bg-slate-700 rounded p-3 space-y-1"><b>${d[0]} · ${esc(d[1])}</b><div class="text-slate-300">Inventario Final = Inicial + Entradas − Ventas</div><div>${ini} + ${e} − ${v} = <b>${x(f)}</b> uds</div><div class="text-slate-300">Punto de Reorden = ${d[6]} uds</div><div>${x(f)} ${h?'vs':f<=d[6]?'≤':'>'} ${d[6]} → <b>${x(st(f,d[6]))}</b></div><div class="text-slate-300">Valor = IF × Costo</div><div>${x(f)} × ${money(d[3])} = <b>${x(money(f*d[3]))}</b></div></div>`}
+function bCheck(){if(M.ans)return;const d=M.d,i=M.q[d],f=fin(i,d),t=M.ty[d],c=t=='IF'?f:t=='VAL'?f*D[i][3]:st(f,D[i][6]),a=$('#ans').value,ok=t=='EST'?a==c:Number(a)===c;if(a==='')return;M.ans=true;if(ok)M.ok++;
+$('#fb').innerHTML=`<p class="${ok?'text-emerald-400':'text-rose-400'} font-semibold">${ok?'✔ Correcto':'✘ Incorrecto. Respuesta: '+(t=='VAL'?money(c):c)}</p><button class="b w-full rounded bg-sky-600" onclick="bNext()">${d<4?'Siguiente día →':'Finalizar'}</button>`;$('#bk').disabled=true;bInfo()}
+function bNext(){if(M.d<4){M.d++;bRender()}else done('Principiante',Math.round(M.ok/5*100),M.ok,5)}
+/* ---------- Intermedio ---------- */
+const need=i=>Math.max(0,Math.ceil(avg3(i)*2+D[i][6]+1-fin(i,2))),avg3=i=>D[i][8].slice(0,3).reduce((a,b)=>a+b,0)/3;
+function startI(){M={m:'Intermedio',t0:Date.now(),fin:false,info:iInfo};show(D.map((_,k)=>fin(k,2)));
+$('#mh').innerHTML=`<h2 class="font-bold text-base">📦 Turno operativo · Jueves y Viernes</h2><p class="text-slate-300">Stock al cierre del miércoles. Emite la orden exacta por SKU para llegar al viernes <b>sin agotarte</b> y sobre el PR.<br><b>Orden = ⌈Prom. diario Lun–Mié × 2 + PR + 1 − Stock⌉</b> (mín. 0, tolerancia ±1 ud). Llega el viernes por la mañana.</p>`;
+$('#task').innerHTML=`<div class="grid grid-cols-[1fr_auto_auto_auto] gap-1 items-center text-center text-xs text-slate-400"><span class="text-left">SKU</span><span>Stock</span><span>PR</span><span>Orden</span></div>`+D.map((d,i)=>`<div id="r${i}" onclick="pick(${i})" class="grid grid-cols-[1fr_auto_auto_auto] gap-2 items-center text-center py-1"><span class="text-left font-semibold">${d[0]}</span><span class="w-10">${fin(i,2)}</span><span class="w-10">${d[6]}</span><input data-i="${i}" type="number" min="0" inputmode="numeric" value="0" class="oi b w-16 rounded px-1 text-center"></div>`).join('')+`<button id="em" class="b w-full rounded bg-amber-600 font-semibold mt-2" onclick="iEmit()">Emitir órdenes y cerrar turno</button><div id="fb"></div>`;pick(0)}
+function iInfo(){const i=sel,d=D[i];$('#info').innerHTML=`<div class="bg-slate-700 rounded p-3 space-y-1"><b>${d[0]} · ${esc(d[1])}</b><div>Ventas Lun–Mié: ${d[8].slice(0,3).join(', ')} → prom. <b>${avg3(i).toFixed(2)}</b></div><div>Demanda Jue+Vie ≈ <b>${(avg3(i)*2).toFixed(2)}</b> · Stock ${fin(i,2)} · PR ${d[6]}</div><div class="text-slate-300">Orden = ⌈${(avg3(i)*2).toFixed(2)} + ${d[6]} + 1 − ${fin(i,2)}⌉</div></div>`}
+function iEmit(){if(M.fin)return;M.fin=true;const o=[...document.querySelectorAll('.oi')].map(e=>Math.max(0,Math.round(Number(e.value)||0)));document.querySelectorAll('.oi').forEach(e=>e.disabled=true);$('#em').disabled=true;
+let cr=0,ok=0,so=0;const res=D.map((d,i)=>{const n=need(i),df=Math.abs(o[i]-n),c=df<=1?1:df<=Math.max(3,.2*n)?.5:0;cr+=c;if(c==1)ok++;const thu=fin(i,2)-d[8][3],fri=thu+o[i]-d[8][4];if(thu<0||fri<0)so++;return{n,c,fri}});
+const t=Math.round((Date.now()-M.t0)/1000);M.t0=Date.now()-t*1000;
+show(D.map((_,k)=>Math.max(0,fin(k,2)-D[k][8][3])));
+tm.push(setTimeout(()=>{show(res.map((r,i)=>Math.max(0,r.fri)))},1600));
+tm.push(setTimeout(()=>{res.forEach((r,i)=>{$('#r'+i).insertAdjacentHTML('beforeend',`<div class="col-span-4 text-left text-xs ${r.c==1?'text-emerald-400':r.c?'text-amber-400':'text-rose-400'}">Exacta: ${r.n} · Viernes: ${r.fri} uds (${r.fri<0?'QUIEBRE':st(r.fri,D[i][6])})</div>`)});
+const sc=Math.round(100*(.7*cr/12+.3*(1-so/12)));done('Intermedio',sc,ok,12,`<p>Quiebres: <b>${so}</b> SKU · Precisión de órdenes: <b>${Math.round(cr/12*100)}%</b></p>`)},3400))}
+/* ---------- Avanzado ---------- */
+const NR=12,RT=6000;
+function startA(){M={m:'Avanzado',t0:Date.now(),r:0,s:D.map(d=>d[5]),p:Array(12).fill(0),rev:0,cogs:0,hold:0,fees:0,ideal:0,dem:0,sold:0,over:0,cells:0,good:0,dec:0,sn:-1,sx:-1,lost:0,info:aInfo};M.sx=Math.random()<.7?Math.floor(Math.random()*12):-1;aRound()}
+function aRound(){M.s=M.s.map((q,i)=>q+M.p[i]);M.p.fill(0);M.sn=M.sx;M.sx=Math.random()<.6?Math.floor(Math.random()*12):-1;M.rs=Date.now();show(M.s);aUI();clearInterval(iv);iv=setInterval(()=>{const f=(Date.now()-M.rs)/RT;$('#bar').style.width=Math.min(100,f*100)+'%';if(f>=1){clearInterval(iv);aEnd()}},100)}
+function aEnd(){D.forEach((d,i)=>{const dm=Math.max(0,Math.round(avg(i)*(.6+Math.random()*.8)*(i==M.sn?2.8:1))),s=Math.min(M.s[i],dm);M.s[i]-=s;M.rev+=s*d[4];M.cogs+=s*d[3];M.ideal+=dm*(d[4]-d[3]);M.dem+=dm;M.sold+=s;M.lost+=(dm-s)*(d[4]-d[3]);M.hold+=M.s[i]*d[3]*.01;if(M.s[i]>3*d[6])M.over++;M.cells++});M.r++;show(M.s);
+if(M.r>=NR){clr();const sv=M.sold/M.dem,mg=M.rev-M.cogs-M.hold-M.fees,sc=Math.round(100*(.5*sv+.3*(1-M.over/M.cells)+.2*Math.max(0,Math.min(1,mg/M.ideal))));done('Avanzado',sc,M.good,Math.max(M.dec,1),`<p>Nivel de servicio: <b>${(sv*100).toFixed(1)}%</b> · Sobrestock: <b>${(M.over/M.cells*100).toFixed(0)}%</b></p><p>Margen neto: <b>${money(mg)}</b> (venta perdida: ${money(M.lost)})</p>`)}else aRound()}
+function aUI(){$('#mh').innerHTML=`<h2 class="font-bold text-base">⏱ Contra reloj · Ronda ${M.r+1}/${NR}</h2><div class="h-3 bg-slate-700 rounded"><div id="bar" class="h-3 bg-rose-500 rounded" style="width:0"></div></div>${M.sx>=0?`<div class="bg-rose-900 rounded p-2">⚡ Pico de demanda (×2.8) previsto para la próxima ronda: <b>${D[M.sx][0]}</b>. Los pedidos llegan al inicio de la siguiente ronda.</div>`:''}${M.sn>=0?`<div class="text-rose-300">Pico activo ahora: ${D[M.sn][0]}</div>`:''}<div id="kp" class="grid grid-cols-3 gap-2 text-center"></div>`;
+const sv=M.dem?M.sold/M.dem*100:100,mg=M.rev-M.cogs-M.hold-M.fees;$('#kp').innerHTML=[['Servicio',sv.toFixed(1)+'%'],['Margen',money(mg)],['Costos',money(M.hold+M.fees)]].map(k=>`<div class="bg-slate-700 rounded p-2"><div class="text-xs text-slate-400">${k[0]}</div><b>${k[1]}</b></div>`).join('');
+$('#task').innerHTML=`<div class="grid grid-cols-3 gap-2">${D.map((d,i)=>{const q=M.s[i],b=st(q,d[6]);return`<button onclick="pick(${i})" class="b rounded p-1 ${i==sel?'ring-2 ring-sky-400':''} ${b=='OK'?'bg-emerald-800':'bg-rose-800 animate-pulse'}"><b>${d[0]}</b><br>${q}${M.p[i]?' (+'+M.p[i]+')':''}</button>`}).join('')}</div>`;aInfo()}
+function aInfo(){const i=sel,d=D[i],r=d[6];$('#info').innerHTML=`<div class="bg-slate-700 rounded p-3 space-y-2"><b>${d[0]} · ${esc(d[1])}</b><div>Stock ${M.s[i]} · En camino ${M.p[i]} · PR ${r} · Demanda media ${avg(i).toFixed(1)}/ronda</div><div>Costo ${money(d[3])} · Precio ${money(d[4])} · Pedido fijo $100</div><div class="grid grid-cols-3 gap-2">${[.5,1,1.5].map(f=>`<button class="b rounded bg-rose-600 font-semibold" onclick="aOrd(${Math.round(r*f)})">Pedir ${Math.round(r*f)}</button>`).join('')}</div></div>`}
+function aOrd(q){const i=sel,r=D[i][6],b=M.s[i]+M.p[i];M.dec++;if(b<=1.5*r&&b+q<=3*r)M.good++;M.p[i]+=q;M.fees+=100;M.hold+=0;aUI()}
+/* ---------- Historial ---------- */
+function rows(){const m=$('#fm').value,q=$('#fq').value.toLowerCase();return ls.get('ss_hist',[]).filter(r=>(!m||r.mod==m)&&(!q||(r.n+r.m).toLowerCase().includes(q))).reverse()}
+function hist(){const r=rows();$('#hb').innerHTML=r.map(x=>`<tr class="border-t border-slate-700"><td class="p-2">${new Date(x.f).toLocaleString('es-MX')}</td><td>${esc(x.n)}</td><td>${esc(x.m)}</td><td>${x.mod}</td><td><b>${x.p}</b></td><td>${x.a}/${x.tot}</td><td>${x.t}s</td></tr>`).join('')||'<tr><td class="p-3 text-slate-400" colspan="7">Sin intentos registrados.</td></tr>';$('#hs').textContent=r.length?`${r.length} intentos · promedio ${Math.round(r.reduce((s,x)=>s+x.p,0)/r.length)}/100 · mejor ${Math.max(...r.map(x=>x.p))}`:''}
+function csvText(){const q=v=>'"'+String(v).replace(/"/g,'""')+'"';return'\ufeff'+['Fecha,Usuario,Matricula,Modalidad,Puntuacion,Aciertos,Decisiones,Tiempo_s'].concat(rows().map(x=>[x.f,x.n,x.m,x.mod,x.p,x.a,x.tot,x.t].map(q).join(','))).join('\n')}
+async function csv(){const fn='historial_simulador.csv',tx=csvText();try{const d=window.claude&&await claude.use('downloads');if(d){await d.save({filename:fn,data:tx});return}}catch(e){}
+try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([tx],{type:'text/csv'}));a.download=fn;a.click()}catch(e){copyCsv()}}
+function copyCsv(){const tx=csvText();(navigator.clipboard?navigator.clipboard.writeText(tx):Promise.reject()).then(()=>alert('CSV copiado al portapapeles'),()=>modal(`<textarea class="w-full h-48 text-slate-900 text-xs" readonly>${esc(tx)}</textarea><button class="b w-full rounded bg-slate-600" onclick="closeM()">Cerrar</button>`))}
+function clearH(){if(confirm('¿Borrar todo el historial?')){ls.set('ss_hist',[]);hist()}}
+if(U)$('#usr').textContent=U.n+' · '+U.m;else reg();
+home();
+</script></body></html>
